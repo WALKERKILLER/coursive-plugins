@@ -9,7 +9,7 @@
 <h1>Coursive Plugins</h1>
 
 <p><strong><a href="https://github.com/WALKERKILLER/Coursive">Coursive</a> 的插件索引、镜像列表和官方插件</strong><br />
-<sub>应用信任的签名索引，只负责传输的镜像，以及登录课程平台的来源插件</sub></p>
+<sub>Coursive 从这里的签名索引安装插件，并通过列表中最快的镜像下载</sub></p>
 
 <p>
 <a href="https://github.com/WALKERKILLER/coursive-plugins/stargazers"><img height="22" src="https://m3-markdown-badges.vercel.app/stars/3/3/WALKERKILLER/coursive-plugins" alt="Stars" /></a>
@@ -38,7 +38,7 @@
 
 </div>
 
-> **注意**：插件市场契约已在 Coursive 仓库中批准，编号为 0025。Coursive 从 [`index`](https://github.com/WALKERKILLER/coursive-plugins/tree/index) 分支读取签名索引，每次合并后由发布工作流写入。
+> Coursive 从 [`index`](https://github.com/WALKERKILLER/coursive-plugins/tree/index) 分支读取签名索引。每次合并到 `main` 后，发布工作流会发布官方插件的新版本，重新生成索引并签名。
 
 ## 仓库内容
 
@@ -49,13 +49,17 @@
 - **[templates/](templates/)**：助手插件和来源插件的起步模板。
 - **[scripts/validate.mjs](scripts/validate.mjs)**：CI 对每次变更运行的检查。
 - **[scripts/check-manifests.mjs](scripts/check-manifests.mjs)**：按 Coursive 的 [v3 清单规则](https://github.com/WALKERKILLER/Coursive/blob/main/docs/plugin-v3-guide.md)和守护进程的来源市场检查官方插件与模板的清单。
+- **[scripts/publish.mjs](scripts/publish.mjs)**：生成并签名对外发布的索引，由发布工作流运行。
+- **[scripts/pack-sources.mjs](scripts/pack-sources.mjs)**：把来源插件打包成本地索引，用于发布前测试（见 [plugins/README.md](plugins/README.md)）。
 
 ## 插件类型
 
 插件是一个软件包，它的 `package.json` 中带有 `coursive` 清单。一个插件可以同时提供多种功能：
 
-- **助手工具、技能和钩子**：作为 Pi 扩展运行在 Coursive 的助手宿主中。
-- **视图和操作**：由应用渲染的交互内容，以及应用中调用插件的按钮。
+- **助手工具和技能**：作为 Pi 扩展运行在 Coursive 的助手宿主中，模型通过 `find_tools` 加载插件的工具。
+- **页面、导航和插槽**：插件在应用里的页面、打开页面的入口，以及放进应用插槽的内容。
+- **操作**：应用里调用插件的按钮，经由类型化的桥接执行，受插件声明的权限约束。
+- **服务**：插件提供或依赖的能力，由 Coursive 在插件之间解析。
 - **来源**：一个原生的提供程序，负责登录外部课程平台、列出课程和课时、解析媒体地址。凭据由 Coursive 的守护进程保存，下载也由守护进程完成。
 
 ## 镜像
