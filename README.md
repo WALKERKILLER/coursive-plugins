@@ -9,7 +9,7 @@
 <h1>Coursive Plugins</h1>
 
 <p><strong>The plugin index, mirror list and official plugins for <a href="https://github.com/WALKERKILLER/Coursive">Coursive</a></strong><br />
-<sub>A signed index the app trusts, mirrors that only carry bytes, and the source plugins that sign in to course platforms</sub></p>
+<sub>Coursive installs plugins from the signed index here and downloads them through the fastest listed mirror</sub></p>
 
 <p>
 <a href="https://github.com/WALKERKILLER/coursive-plugins/stargazers"><img height="22" src="https://m3-markdown-badges.vercel.app/stars/3/3/WALKERKILLER/coursive-plugins" alt="Stars" /></a>
@@ -38,7 +38,7 @@
 
 </div>
 
-> **Things to note**: the marketplace contract is approved in the Coursive repository as spec 0025. Coursive reads the signed index from the [`index`](https://github.com/WALKERKILLER/coursive-plugins/tree/index) branch, which the publish workflow writes after every merge.
+> Coursive reads the signed index from the [`index`](https://github.com/WALKERKILLER/coursive-plugins/tree/index) branch. After every merge to `main`, the publish workflow releases new official plugin versions, rebuilds the index and signs it.
 
 ## What Lives Here
 
@@ -49,13 +49,17 @@
 - **[templates/](templates/)**: starting points for an agent plugin and a source plugin.
 - **[scripts/validate.mjs](scripts/validate.mjs)**: the checks CI runs on every change.
 - **[scripts/check-manifests.mjs](scripts/check-manifests.mjs)**: checks the manifests of the official plugins and templates against Coursive's [v3 manifest rules](https://github.com/WALKERKILLER/Coursive/blob/main/docs/plugin-v3-guide.md) and the daemon's source market.
+- **[scripts/publish.mjs](scripts/publish.mjs)**: builds and signs the published index; the publish workflow runs it.
+- **[scripts/pack-sources.mjs](scripts/pack-sources.mjs)**: packs the source plugins into a local index for testing them before release ([plugins/README.md](plugins/README.md)).
 
 ## Plugin Kinds
 
 A plugin is a package whose `package.json` carries a `coursive` manifest. One plugin can contribute several kinds:
 
-- **Agent tools, skills and hooks**: run in Coursive's assistant host as Pi extensions.
-- **Views and actions**: interactive payloads the app renders, and buttons in the app that call the plugin.
+- **Assistant tools and skills**: run in Coursive's assistant host as Pi extensions. The model loads a plugin's tools through `find_tools`.
+- **Pages, navigation and slots**: plugin pages in the app, an entry to open them, and content placed in slots the app provides.
+- **Actions**: buttons in the app that call the plugin through a typed bridge, with the plugin's declared permissions.
+- **Services**: capabilities a plugin provides or requires, which Coursive resolves between plugins.
 - **Sources**: a native provider executable that signs in to an external course platform, lists courses and lectures and resolves media. Coursive's daemon stores its secrets and performs the downloads.
 
 ## Mirrors
