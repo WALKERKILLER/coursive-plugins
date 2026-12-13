@@ -1,0 +1,77 @@
+{
+  "name": "coursive-plugin-canvas-example",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "index.mjs",
+    "README.md"
+  ],
+  "coursive": {
+    "id": "canvas-example",
+    "title": "Selection example",
+    "summary": "Show a selected quote or card title.",
+    "icon": "extension",
+    "categories": [
+      "notes"
+    ],
+    "api": "^3.1.0",
+    "runtime": [
+      {
+        "kind": "pi",
+        "entry": "index.mjs"
+      }
+    ],
+    "permissions": [
+      "library.read"
+    ],
+    "contributes": {
+      "actions": [
+        {
+          "id": "quote",
+          "action": "quote",
+          "permission": "library.read",
+          "title": "Quote"
+        }
+      ],
+      "slots": [
+        {
+          "id": "passage",
+          "target": "selection.actions",
+          "mode": "list",
+          "document": {
+            "schemaVersion": 1,
+            "body": {
+              "type": "button",
+              "text": "Quote",
+              "action": "quote",
+              "args": {
+                "selection": {
+                  "ref": "context.selection"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "title",
+          "target": "canvas.card.actions",
+          "mode": "list",
+          "document": {
+            "schemaVersion": 1,
+            "body": {
+              "type": "button",
+              "text": "Quote",
+              "action": "quote",
+              "args": {
+                "title": {
+                  "ref": "context.title"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

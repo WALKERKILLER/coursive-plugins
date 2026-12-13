@@ -15,6 +15,9 @@
 // A manifest without coursive.api is v1. v1 is deprecated (it still installs),
 // and the plugins and templates here declare v3, so a v1 manifest fails.
 // Zero dependencies; Node >= 22.
+import { hostFiles, generalKinds } from './general.mjs';
+import { createHash } from 'node:crypto';
+import { dirname } from 'node:path';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
@@ -44,6 +47,7 @@ const PLATFORMS = new Set(['linux-x64', 'linux-arm64', 'windows-x64', 'macos-arm
 const MANIFESTS = ['package.json', 'manifest.example.json'];
 
 const errors = [];
+const general = new Map();
 const list = (v) => (Array.isArray(v) ? v : []);
 const pairs = (map) => Object.entries(map && typeof map === 'object' ? map : {}).map(([k, v]) => `${k}=${v}`);
 
@@ -82,12 +86,34 @@ for (const base of ['plugins', 'templates']) {
       const report = await validate(where, { files: args.includes('--files') && base === 'plugins', host: HOST_API });
       for (const p of report.problems) errors.push(`${where}: ${p.path} [${p.code}] ${p.message}${p.hint ? ` (${p.hint})` : ''}`);
       if (list(pkg.coursive.contributes?.sources).length) checkSources(where, pkg.coursive);
+      else if (base === 'plugins' || pkg.files) {
+        try {
+          await hostFiles(join(base, dir), pkg);
+          if (base === 'plugins') general.set(dir, pkg);
+        } catch (e) { errors.push(where + ': ' + e.message); }
+      }
     }
   }
 }
 
 if (indexFile) {
   const index = JSON.parse(await readFile(indexFile, 'utf8'));
+  for (const [id, pkg] of general) {
+    const p = list(index.plugins).find(e => e.id === id);
+    const v = list(p?.versions).find(v => v.version === pkg.version);
+    const [a] = list(v?.artifacts);
+    if (!p?.official || JSON.stringify(p.kinds) !== JSON.stringify(generalKinds(pkg)) ||
+        !v || v.engine !== pkg.coursive.api || v.artifacts?.length !== 1 || a?.platform !== 'any') {
+      errors.push(id + ': missing or incompatible host artifact');
+      continue;
+    }
+    const name = id + '-' + pkg.version + '-any.tgz';
+    if (a.url.split('/').pop() !== name) errors.push(id + ': wrong artifact name');
+    const bytes = await readFile(join(dirname(indexFile), name));
+    if (bytes.length !== a.size || createHash('sha256').update(bytes).digest('hex') !== a.sha256) {
+      errors.push(id + ': artifact hash or size mismatch');
+    }
+  }
   for (const p of list(index.plugins).filter((e) => list(e.kinds).includes('sources'))) {
     for (const v of list(p.versions)) {
       if (!satisfiesApi(v.engine, SOURCE_API)) errors.push(`${indexFile}: ${p.id}@${v.version} engine ${JSON.stringify(v.engine)} does not match the source market's plugin API ${SOURCE_API}`);

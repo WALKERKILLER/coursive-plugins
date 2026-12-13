@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// pack-sources.mjs — build every source plugin in plugins/, pack one .tgz
-// per platform and write an index.json listing them, in the marketplace
+// pack-sources.mjs — build official plugins, pack one .tgz per platform
+// or one general host archive and write an index.json listing them, in the marketplace
 // contract's format:
 // https://github.com/WALKERKILLER/Coursive/blob/main/docs/specs/0025-plugin-marketplace.md
 // Usage: node scripts/pack-sources.mjs --out <dir> [--all] [--release]
@@ -9,6 +9,7 @@
 //              otherwise they are file names next to the index, for a local
 //              index (Coursive's COURSIVE_PLUGIN_INDEX)
 // Needs Go and Node >= 18; zero npm dependencies.
+import { generalKinds, hostFiles } from './general.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
@@ -70,23 +71,24 @@ function tar(entries) {
 await mkdir(out, { recursive: true });
 const plugins = [];
 for (const dir of (await readdir('plugins', { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
-  let pkg;
-  try {
-    pkg = JSON.parse(await readFile(join('plugins', dir, 'package.json'), 'utf8'));
-  } catch {
-    continue;
-  }
+  const root = join('plugins', dir);
+  const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
   const m = pkg.coursive;
-  const sources = m?.contributes?.sources ?? [];
-  if (!sources.length) continue;
+  if (m?.id !== dir || !/^[a-z][a-z0-9-]{1,31}$/.test(dir) || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version)) {
+    throw Error('invalid plugin identity in ' + root);
+  }
+  const sources = m.contributes?.sources ?? [];
+  const host = !sources.length;
+  const general = host ? await hostFiles(root, pkg) : null;
   // An icon is a Material Symbols name or an image in the package; the index
   // carries the image itself as a data: URL, covered by the index signature.
   const iconFile = ICON_TYPES[extname(m.icon ?? '').toLowerCase()];
+  if (host && iconFile && !pkg.files.includes(m.icon)) throw Error(dir + " must include its icon in files");
   const icon = iconFile ? `data:${iconFile};base64,${(await readFile(join('plugins', dir, m.icon))).toString('base64')}` : m.icon;
   const artifacts = [];
-  for (const platform of platforms) {
-    const files = [['package.json', await readFile(join('plugins', dir, 'package.json')), 0o644]];
-    for (const name of ['README.md', 'LICENSE', 'NOTICE', ...(iconFile ? [m.icon] : [])]) {
+  for (const platform of host ? ['any'] : platforms) {
+    const files = general ?? [['package.json', await readFile(join('plugins', dir, 'package.json')), 0o644]];
+    if (!host) for (const name of ['README.md', 'LICENSE', 'NOTICE', ...(iconFile ? [m.icon] : [])]) {
       try { files.push([name, await readFile(join('plugins', dir, name)), 0o644]); } catch {}
     }
     const exes = new Set(sources.map((s) => s.executable?.[platform]).filter(Boolean));
@@ -115,10 +117,10 @@ for (const dir of (await readdir('plugins', { withFileTypes: true })).filter((d)
     ...(icon ? { icon } : {}),
     author: 'WALKERKILLER',
     homepage: `https://github.com/${REPO}/tree/main/plugins/${dir}`,
-    categories: m.categories ?? ['source'],
-    kinds: ['sources'],
+    categories: m.categories ?? (host ? [] : ['source']),
+    kinds: host ? generalKinds(pkg) : ['sources'],
     official: true,
-    versions: [{ version: pkg.version, engine: m.engine ?? SOURCE_ENGINE, published: new Date().toISOString().slice(0, 10), artifacts }],
+    versions: [{ version: pkg.version, engine: host ? m.api : m.engine ?? SOURCE_ENGINE, published: new Date().toISOString().slice(0, 10), artifacts }],
   });
 }
 await writeFile(join(out, 'index.json'), `${JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(), plugins }, null, 2)}\n`);

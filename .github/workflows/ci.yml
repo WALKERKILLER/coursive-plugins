@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feat/v3-general-plugins-infra"]
   workflow_dispatch:
 
 permissions:
@@ -26,6 +26,7 @@ jobs:
       - run: node --check scripts/validate.mjs && node --check scripts/publish.mjs && node --check scripts/minisign.mjs && node --check templates/agent-plugin/agent.mjs
       # Downloads every listed artifact, so a hash that does not match its release fails the change.
       - run: node scripts/validate.mjs --artifacts
+      - run: node --test 'scripts/*.test.mjs' 'plugins/**/*.test.mjs'
 
   providers:
     name: providers (Go)
@@ -55,7 +56,7 @@ jobs:
       # The Coursive commit whose v3 manifest rules (spec 0031) and source
       # market (spec 0025) the manifests here are checked against. Bump it
       # when either changes in Coursive.
-      COURSIVE_REF: f0b9cdf80864bf2a07bcf32b2b9aadaaf7805597
+      COURSIVE_REF: 17300ded39f4831ce2a52055765ea3e3771699f3
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -66,9 +67,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            agent/scripts/validate-plugin.mjs
-            agent/src/plugin-manifest.mjs
-            agent/src/plugins.mjs
+            /agent/
             daemon/internal/sources/market.go
             daemon/internal/sources/protocol.go
       - uses: actions/setup-go@v7
@@ -81,3 +80,12 @@ jobs:
       # Builds every declared executable, so --files can require it.
       - run: node scripts/pack-sources.mjs --out "$RUNNER_TEMP/packed" --all
       - run: node scripts/check-manifests.mjs --rules .coursive --files --index "$RUNNER_TEMP/packed/index.json"
+
+      - run: npm ci --prefix .coursive/agent --ignore-scripts --no-audit --no-fund
+      - name: Simulate declared host actions
+        run: |
+          for cases in templates/*/sim/cases.json plugins/*/sim/cases.json; do
+            if test -f "$cases"; then
+              node .coursive/agent/scripts/plugin-sim.mjs "${cases%/sim/cases.json}"
+            fi
+          done
