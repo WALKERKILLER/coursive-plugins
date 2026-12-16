@@ -1,0 +1,20 @@
+{
+  "cases": [
+    {
+      "name": "only the selected phrase is quoted",
+      "view": "passage",
+      "action": "quote",
+      "args": { "selection": { "kind": "markdown", "quote": "hello", "card_id": "note", "utf16_range": [0, 5] } },
+      "expect": { "notification": { "text": "hello" } },
+      "calls": []
+    },
+    {
+      "name": "card menu has a separate context",
+      "view": "title",
+      "action": "quote",
+      "args": { "title": "Lecture" },
+      "expect": { "notification": { "text": "Lecture" } },
+      "calls": []
+    }
+  ]
+}

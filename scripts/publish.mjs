@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// publish.mjs — release every source-plugin version the published index
+// publish.mjs — release every official plugin version the published index
 // lacks, and write the signed index Coursive reads.
 // Usage: node scripts/publish.mjs --into <dir> [--dry-run]
 //   --into     the published index (the `index` branch): <dir>/index.json is
@@ -14,7 +14,9 @@
 // minisign.pub). Run by .github/workflows/publish.yml.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { assertHistory } from './general.mjs';
+import { rmSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -30,6 +32,8 @@ const dry = args.includes('--dry-run');
 const read = async (p, fallback) => { try { return await readFile(p, 'utf8'); } catch { return fallback; } };
 
 const out = await mkdtemp(join(tmpdir(), 'coursive-publish-'));
+process.on('exit', () => rmSync(out, { recursive: true, force: true }));
+if (dry) await mkdir(into, { recursive: true });
 execFileSync('node', ['scripts/pack-sources.mjs', '--out', out, '--all', '--release'], { stdio: 'inherit' });
 const packed = JSON.parse(await readFile(join(out, 'index.json'), 'utf8'));
 const before = await read(join(into, 'index.json'), '');
@@ -38,6 +42,7 @@ const submitted = JSON.parse(await readFile('index.json', 'utf8'));
 const gh = (...a) => execFileSync('gh', a, { stdio: ['ignore', 'pipe', 'inherit'] }).toString();
 
 const official = new Set(packed.plugins.map((p) => p.id));
+assertHistory(published, submitted, official);
 for (const e of submitted.plugins) {
   if (official.has(e.id) || e.official) throw new Error(`index.json: ${e.id} is official; official plugins are published from plugins/`);
 }

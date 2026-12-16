@@ -13,6 +13,7 @@ on:
       - "index.json"
       - "plugins/**"
       - "scripts/pack-sources.mjs"
+      - "scripts/general.mjs"
       - "scripts/publish.mjs"
       - "scripts/minisign.mjs"
       - ".github/workflows/publish.yml"

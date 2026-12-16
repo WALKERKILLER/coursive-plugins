@@ -9,7 +9,8 @@
 //                a valid signature by minisign.pub.
 // Zero dependencies; Node >= 18.
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { hostFiles } from './general.mjs';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
 import { verifyMinisign } from './minisign.mjs';
@@ -112,6 +113,20 @@ async function checkArtifact(a) {
   const body = Buffer.from(await response.arrayBuffer());
   if (body.length !== a.size) fail(a.at, `size ${body.length} does not match ${a.size}`);
   if (createHash('sha256').update(body).digest('hex') !== a.sha256) fail(a.at, 'sha256 does not match the downloaded artifact');
+}
+
+// Check unpublished manifests too. They do not appear in main's index.
+for (const dir of await readdir('plugins', { withFileTypes: true })) {
+  if (!dir.isDirectory()) continue;
+  const root = join('plugins', dir.name);
+  try {
+    const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+    const c = pkg.coursive;
+    if (!c?.api || c.id !== dir.name || !ID.test(c.id) || RESERVED.has(c.id) || !SEMVER.test(pkg.version)) fail(root, 'invalid v3 identity or version');
+    if (!c?.title || c.title.length > 40 || !c.summary || c.summary.length > 120) fail(root, 'invalid title or summary');
+    for (const category of c.categories ?? []) if (!CATEGORIES.has(category)) fail(root, 'unknown category ' + category);
+    if (!c.contributes?.sources?.length) await hostFiles(root, pkg);
+  } catch (error) { fail(root, error.message); }
 }
 
 const signedDir = process.argv.includes('--signed') ? process.argv[process.argv.indexOf('--signed') + 1] : null;
